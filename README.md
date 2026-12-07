@@ -39,19 +39,27 @@ Vite mostrará la dirección de la página (normalmente `http://localhost:5173`)
 | Método | Ruta | Función |
 |---|---|---|
 | POST | `/auth/login` | Inicia sesión y entrega un token |
+| POST | `/auth/register` | Crea una cuenta y la inicia automáticamente |
 | POST | `/auth/logout` | Cierra la sesión actual |
 | GET | `/tours` | Lista todos los tours |
 | GET | `/tours?buscar=texto` | Busca por nombre o cantón |
 | GET | `/tours/:id` | Devuelve un tour o 404 |
-| POST | `/tours` | Registra un tour (requiere iniciar sesión) |
+| POST | `/tours` | Registra un tour (solo administrador) |
+| PATCH | `/tours/:id` | Edita los datos de un tour (solo administrador) |
 | POST | `/reservas` | Registra una reserva (requiere iniciar sesión), calcula total y resta cupos |
+| PATCH | `/reservas/:id/pago` | Actualiza el estado de pago (solo administrador) |
 
 ## Inicio de sesión e imágenes
 - Cuenta local de demostración: `admin@rutasimbabura.com` / `Imbabura123`.
-- Se pueden definir otras credenciales usando las variables de entorno `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+- En el primer arranque se crea esa cuenta de demostración; sus credenciales iniciales se pueden definir con `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+- Las nuevas cuentas se guardan en `backend/usuarios.json`; las contraseñas se almacenan como hashes.
+- Las cuentas creadas desde la página de registro reciben el rol `usuario`: pueden reservar y consultar sus propias reservas.
+- Solo el rol `administrador` puede crear/editar tours y cambiar el estado de pago de cualquier reserva.
 - Las imágenes de ejemplo están en `images/` y se sirven desde el backend.
-- Al registrar un tour se puede subir una imagen JPG, PNG o WEBP de hasta 5 MB; se guarda en `images/`.
-- Las sesiones y los datos de tours y reservas se mantienen en memoria; al reiniciar el backend, estos datos vuelven a su estado inicial.
+- Al registrar o editar un tour se puede pegar una URL de imagen o subir JPG, PNG o WEBP de hasta 5 MB; el archivo se guarda en `images/`.
+- Las sesiones, tours y reservas se mantienen en memoria; al reiniciar el backend, las sesiones se cierran y tours y reservas vuelven a su estado inicial. Las cuentas registradas se conservan en `backend/usuarios.json`.
+
+Los casos de uso del sistema están descritos en [CASOS_DE_USO.md](CASOS_DE_USO.md).
 
 ## Datos de muestra
 Se incluyeron ocho experiencias de ejemplo en Ibarra, Otavalo y Cotacachi. Son registros ilustrativos para la aplicación; confirmar horarios, precios y condiciones con operadores locales antes de usarlos para un viaje real.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const API = 'http://localhost:3000';
 
@@ -6,7 +7,7 @@ function ReservaCard({ reserva }) {
   return <article className="reservation-card">
     <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <div><span className="eyebrow">Código de reserva</span><h2 className="h4 page-title mb-1">#{reserva.id} · {reserva.tourNombre}</h2></div>
-      <span className="reservation-status">Registrada</span>
+      <span className="reservation-status">{reserva.pagado ? 'Pagado' : 'Pendiente de pago'}</span>
     </div>
     <div className="reservation-details">
       <p><strong>Viajero:</strong> {reserva.nombre}</p><p><strong>Correo:</strong> {reserva.correo}</p>
@@ -17,6 +18,7 @@ function ReservaCard({ reserva }) {
 }
 
 export default function MisReservas() {
+  const { sesion } = useAuth();
   const [reservas, setReservas] = useState([]);
   const [id, setId] = useState('');
   const [resultado, setResultado] = useState(null);
@@ -27,7 +29,9 @@ export default function MisReservas() {
   const cargarReservas = useCallback(async () => {
     setCargando(true);
     try {
-      const response = await fetch(`${API}/reservas`);
+      const response = await fetch(`${API}/reservas`, {
+        headers: { Authorization: 'Bearer ' + sesion.token }
+      });
       if (!response.ok) throw new Error('No se pudieron cargar las reservas.');
       setReservas(await response.json());
       setMensaje('');
@@ -35,14 +39,16 @@ export default function MisReservas() {
       setMensaje(err.message || 'No se pudo conectar con el servidor.');
       setError(true);
     } finally { setCargando(false); }
-  }, []);
+  }, [sesion.token]);
 
   useEffect(() => { cargarReservas(); }, [cargarReservas]);
 
   async function consultar(e) {
     e.preventDefault(); setMensaje(''); setResultado(null); setError(false);
     try {
-      const response = await fetch(`${API}/reservas/${encodeURIComponent(id.trim())}`);
+      const response = await fetch(`${API}/reservas/${encodeURIComponent(id.trim())}`, {
+        headers: { Authorization: 'Bearer ' + sesion.token }
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.mensaje || 'No se encontró la reserva.');
       setResultado(data);

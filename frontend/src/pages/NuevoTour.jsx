@@ -15,18 +15,20 @@ export default function NuevoTour(){
     const [enviando,setEnviando]=useState(false);
     const [archivo,setArchivo]=useState(null);
     const [preview,setPreview]=useState('');
+    const [imagenUrl,setImagenUrl]=useState('');
 
  function cambiar(e){setForm({...form,[e.target.name]:e.target.value});
 }
  async function enviar(e){e.preventDefault();setMensaje('');
     setEnviando(true);
     try{
-        const imagen = archivo ? await new Promise((resolve, reject) => {
+        const imagenArchivo = archivo ? await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
             reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
             reader.readAsDataURL(archivo);
         }) : '';
+        const imagen = imagenArchivo || imagenUrl.trim();
         const r=await fetch(`${API}/tours`,
             {method:'POST',
                 headers:{'Content-Type':'application/json',Authorization:'Bearer '+sesion.token},
@@ -44,6 +46,7 @@ export default function NuevoTour(){
                         descripcion:''});
                     setArchivo(null);
                     setPreview('');
+                    setImagenUrl('');
                         
                     }catch(err){
                         setMensaje(err.message);
@@ -91,7 +94,16 @@ export default function NuevoTour(){
         <textarea id="tour-descripcion" name="descripcion" rows="4" className="form-control" value={form.descripcion} onChange={cambiar} required/>
     </div>
     <div className="col-12">
-        <label htmlFor="tour-imagen" className="form-label">Fotografía del sitio (JPG, PNG o WEBP, máximo 5 MB)</label>
+        <label htmlFor="tour-imagen-url" className="form-label">Enlace de la imagen (opcional)</label>
+        <input id="tour-imagen-url" className="form-control" type="text" placeholder="https://ejemplo.com/foto.jpg"
+          value={imagenUrl} onChange={e => {
+            setImagenUrl(e.target.value);
+            setArchivo(null);
+            setPreview(e.target.value);
+          }}/>
+    </div>
+    <div className="col-12">
+        <label htmlFor="tour-imagen" className="form-label">O sube una fotografía (JPG, PNG o WEBP, máximo 5 MB)</label>
         <input id="tour-imagen" className="form-control" type="file" accept="image/jpeg,image/png,image/webp"
           onChange={e => {
             const seleccion = e.target.files?.[0] || null;
@@ -104,6 +116,7 @@ export default function NuevoTour(){
               return;
             }
             setArchivo(seleccion);
+            if (seleccion) setImagenUrl('');
             setPreview(seleccion ? URL.createObjectURL(seleccion) : '');
             setMensaje('');
           }}/>

@@ -28,7 +28,7 @@ export default function Login() {
   return <section className="login-panel">
     <span className="eyebrow">Bienvenido de vuelta</span>
     <h1 className="page-title">Iniciar sesión</h1>
-    <p>Accede para reservar experiencias o registrar nuevos tours.</p>
+    <p>Inicia sesión para acceder a las funciones de tu cuenta.</p>
     {error && <div className="alert alert-danger" role="alert">{error}</div>}
     <form className="row g-3" onSubmit={enviar}>
       <div className="col-12">
@@ -47,6 +47,9 @@ export default function Login() {
         </button>
       </div>
     </form>
-    <Link to="/tours" className="link-arrow">Volver al catálogo</Link>
+    <p className="login-hint">Cuenta de demostración: <strong>admin@rutasimbabura.com</strong><br />
+      Contraseña: <strong>Imbabura123</strong></p>
+    <p className="mt-3 mb-0">¿Aún no tienes cuenta? <Link to="/crear-cuenta" className="link-arrow">Crear una cuenta</Link></p>
+    <p><Link to="/tours" className="link-arrow">Volver al catálogo</Link></p>
   </section>;
 }

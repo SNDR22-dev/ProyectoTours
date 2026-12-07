@@ -12,8 +12,9 @@ export default function Encabezado() {
         <nav aria-label="Navegación principal" className="main-nav">
           <NavLink to="/" end>Inicio</NavLink>
           <NavLink to="/tours">Tours</NavLink>
-          <NavLink to="/mis-reservas">Mis reservas</NavLink>
-          {sesion && <NavLink to="/nuevo">Registrar tour</NavLink>}
+          {sesion && <NavLink to="/mis-reservas">Mis reservas</NavLink>}
+          {sesion?.usuario?.rol === 'administrador' && <NavLink to="/admin">Administración</NavLink>}
+          {sesion?.usuario?.rol === 'administrador' && <NavLink to="/nuevo">Registrar tour</NavLink>}
           {sesion
             ? <button type="button" className="nav-session-button" onClick={cerrarSesion}>Cerrar sesión</button>
             : <NavLink to="/login">Iniciar sesión</NavLink>}

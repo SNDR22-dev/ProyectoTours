@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'; import { Link, useParams } from 'react-router-dom';
 
 const API='http://localhost:3000';
+const rutaImagen = imagen => imagen?.startsWith('/') ? API + imagen : imagen;
 export default function DetalleTour(){
  const {id}=useParams(); const [tour,setTour]=useState(null); 
  const [cargando,setCargando]=useState(true); 
@@ -19,7 +20,7 @@ if(cargando)
   
   <div className="detail-art">
     {tour.imagen
-      ? <img className="detail-photo" src={API + tour.imagen} alt={tour.nombre} />
+      ? <img className="detail-photo" src={rutaImagen(tour.imagen)} alt={tour.nombre} />
       : <span aria-hidden="true">🌄</span>}
   </div>
   <div 

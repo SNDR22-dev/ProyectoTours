@@ -86,6 +86,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .nav-session-button { padding: .55rem .85rem; border: 1px solid var(--line); border-radius: 99px; color: var(--gold); background: transparent; font-size: .9rem; font-weight: 650; }
 .nav-session-button:hover { color: var(--forest); background: var(--gold); }
 .tour-upload-preview { display: block; max-width: 100%; width: 360px; max-height: 240px; object-fit: cover; border: 1px solid var(--line); border-radius: 12px; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.admin-item { display: flex; flex-direction: column; justify-content: space-between; gap: 1.1rem; padding: 1.2rem; color: var(--ink); background: var(--forest-2); border: 1px solid var(--line); border-radius: 16px; }
+.admin-item p { color: var(--muted); }
+.admin-item strong { color: var(--gold); }
 .form-panel > p { color: var(--muted); }
 .total-box { max-width: 340px; display: flex; flex-direction: column; padding: 1rem 1.2rem; background: rgba(16,41,31,.58); border: 1px solid var(--line); border-radius: 12px; }
 .total-box strong { color: var(--gold); font-family: Georgia, "Times New Roman", serif; font-size: 2rem; }

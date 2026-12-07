@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 const API = 'http://localhost:3000';
+const rutaImagen = imagen => imagen?.startsWith('/') ? API + imagen : imagen;
 const icons = { Lago: '🌊', 
   Cascada: '💧', 
   Mercado: '🧺', 
@@ -12,7 +13,7 @@ export default function TarjetaTour({ tour }) {
 
     <div className="tour-art">
       {tour.imagen
-        ? <img className="tour-photo" src={API + tour.imagen} alt={tour.nombre} loading="lazy" />
+        ? <img className="tour-photo" src={rutaImagen(tour.imagen)} alt={tour.nombre} loading="lazy" />
         : <span aria-hidden="true">{icons[tour.tipo] || '🌿'}</span>}
     </div>
 

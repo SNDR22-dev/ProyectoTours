@@ -24,6 +24,18 @@ export function AuthProvider({ children }) {
     setSesion(data);
   }
 
+  async function crearCuenta(nombre, correo, password) {
+    const response = await fetch(API + '/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre, correo, password })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.mensaje || 'No se pudo crear la cuenta.');
+    localStorage.setItem('rutas-sesion', JSON.stringify(data));
+    setSesion(data);
+  }
+
   async function cerrarSesion() {
     if (sesion?.token) {
       try {
@@ -39,7 +51,7 @@ export function AuthProvider({ children }) {
     setSesion(null);
   }
 
-  return <AuthContext.Provider value={{ sesion, iniciarSesion, cerrarSesion }}>
+  return <AuthContext.Provider value={{ sesion, iniciarSesion, crearCuenta, cerrarSesion }}>
     {children}
   </AuthContext.Provider>;
 }

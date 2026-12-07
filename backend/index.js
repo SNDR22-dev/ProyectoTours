@@ -1,10 +1,10 @@
 
 import express from 'express';
 import cors from 'cors';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 const app = express();
 const PORT = 3000;
@@ -17,14 +17,91 @@ app.use('/images', express.static(join(__dirname, '../images')));
 // Cuenta de demostración; se puede cambiar con ADMIN_EMAIL y ADMIN_PASSWORD.
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@rutasimbabura.com';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Imbabura123';
-const sesiones = new Set();
+const sesiones = new Map();
+const ARCHIVO_USUARIOS = join(__dirname, 'usuarios.json');
+let usuarios = [];
+
+function crearHash(password, salt = randomBytes(16).toString('hex')) {
+  return { salt, hash: scryptSync(password, salt, 64).toString('hex') };
+}
+
+function contrasenaCoincide(password, salt, hash) {
+  const intento = scryptSync(password, salt, 64);
+  return timingSafeEqual(intento, Buffer.from(hash, 'hex'));
+}
+
+async function guardarUsuarios() {
+  await writeFile(ARCHIVO_USUARIOS, JSON.stringify(usuarios, null, 2), 'utf8');
+}
+
+async function cargarUsuarios() {
+  try {
+    usuarios = JSON.parse(await readFile(ARCHIVO_USUARIOS, 'utf8'));
+    if (!Array.isArray(usuarios)) throw new Error('El archivo de usuarios no tiene el formato esperado.');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    const credenciales = crearHash(ADMIN_PASSWORD);
+    usuarios = [{
+      nombre: 'Administrador',
+      correo: ADMIN_EMAIL.toLowerCase(),
+      rol: 'administrador',
+      salt: credenciales.salt,
+      passwordHash: credenciales.hash
+    }];
+    await guardarUsuarios();
+  }
+  let actualizados = false;
+  usuarios = usuarios.map(usuario => {
+    if (usuario.rol) return usuario;
+    actualizados = true;
+    return {
+      ...usuario,
+      rol: usuario.correo.toLowerCase() === ADMIN_EMAIL.toLowerCase() ? 'administrador' : 'usuario'
+    };
+  });
+  if (actualizados) await guardarUsuarios();
+}
+
+await cargarUsuarios();
 
 function requiereSesion(req, res, next) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-  if (!token || !sesiones.has(token)) {
+  const usuario = token && sesiones.get(token);
+  if (!usuario) {
     return res.status(401).json({ mensaje: 'Inicia sesión para realizar esta acción.' });
   }
+  req.usuario = usuario;
   next();
+}
+
+function requiereRol(rol) {
+  return (req, res, next) => {
+    if (req.usuario?.rol !== rol) {
+      return res.status(403).json({ mensaje: 'No tienes permisos para realizar esta acción.' });
+    }
+    next();
+  };
+}
+
+async function guardarImagen(imagen) {
+  if (!imagen) return '';
+  const coincidencia = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(imagen);
+  if (coincidencia) {
+    const extension = coincidencia[1] === 'jpeg' ? 'jpg' : coincidencia[1];
+    const contenido = Buffer.from(coincidencia[2], 'base64');
+    if (contenido.length > 5 * 1024 * 1024) throw new Error('La imagen no puede superar 5 MB.');
+    const nombreArchivo = 'tour-' + Date.now() + '-' + randomBytes(4).toString('hex') + '.' + extension;
+    await writeFile(join(__dirname, '../images', nombreArchivo), contenido);
+    return '/images/' + nombreArchivo;
+  }
+  if (imagen.startsWith('/images/') && !imagen.includes('..')) return imagen;
+  try {
+    const url = new URL(imagen);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+  } catch {
+    // Se responde con el mensaje común de URL inválida.
+  }
+  throw new Error('La imagen debe ser una URL HTTP/HTTPS o un archivo JPG, PNG o WEBP de hasta 5 MB.');
 }
 
 let listaTours = [
@@ -115,19 +192,48 @@ let siguienteReservaId = 1;
 app.get('/', (req, res) => {
   res.json({
     mensaje: 'API Turismo Imbabura activa',
-    rutas: ['/tours', '/tours/:id', 'POST /tours', 'POST /reservas']
+    rutas: ['/auth/login', '/auth/register', '/tours', '/tours/:id', 'POST /tours', 'PATCH /tours/:id', 'POST /reservas', 'PATCH /reservas/:id/pago']
   });
 });
 
 app.post('/auth/login', (req, res) => {
   const correo = String(req.body.correo || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  if (correo !== ADMIN_EMAIL.toLowerCase() || password !== ADMIN_PASSWORD) {
+  const usuario = usuarios.find(item => item.correo === correo);
+  if (!usuario || !contrasenaCoincide(password, usuario.salt, usuario.passwordHash)) {
     return res.status(401).json({ mensaje: 'Correo o contraseña incorrectos.' });
   }
   const token = randomBytes(32).toString('hex');
-  sesiones.add(token);
-  res.status(200).json({ token, usuario: { correo: ADMIN_EMAIL } });
+  const usuarioSesion = { correo: usuario.correo, nombre: usuario.nombre, rol: usuario.rol || 'usuario' };
+  sesiones.set(token, usuarioSesion);
+  res.status(200).json({ token, usuario: usuarioSesion });
+});
+
+app.post('/auth/register', async (req, res) => {
+  const nombre = String(req.body.nombre || '').trim();
+  const correo = String(req.body.correo || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (nombre.length < 3) {
+    return res.status(400).json({ mensaje: 'El nombre debe tener al menos 3 caracteres.' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+    return res.status(400).json({ mensaje: 'Ingresa un correo electrónico válido.' });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ mensaje: 'La contraseña debe tener al menos 8 caracteres.' });
+  }
+  if (usuarios.some(item => item.correo === correo)) {
+    return res.status(409).json({ mensaje: 'Ya existe una cuenta con ese correo.' });
+  }
+
+  const credenciales = crearHash(password);
+  const usuario = { nombre, correo, rol: 'usuario', salt: credenciales.salt, passwordHash: credenciales.hash };
+  usuarios.push(usuario);
+  await guardarUsuarios();
+  const token = randomBytes(32).toString('hex');
+  const usuarioSesion = { nombre: usuario.nombre, correo: usuario.correo, rol: usuario.rol };
+  sesiones.set(token, usuarioSesion);
+  res.status(201).json({ token, usuario: usuarioSesion });
 });
 
 app.post('/auth/logout', requiereSesion, (req, res) => {
@@ -146,14 +252,18 @@ app.get('/tours', (req, res) => {
   }
   res.status(200).json(resultado);
 });
-app.get('/reservas', (req, res) => {
-  res.status(200).json(listaReservas);
+app.get('/reservas', requiereSesion, (req, res) => {
+  const reservas = req.usuario.rol === 'administrador'
+    ? listaReservas
+    : listaReservas.filter(reserva => reserva.usuarioCorreo === req.usuario.correo);
+  res.status(200).json(reservas);
 });
 
-app.get('/reservas/:id', (req, res) => {
+app.get('/reservas/:id', requiereSesion, (req, res) => {
   const id = Number(req.params.id);
   const reserva = listaReservas.find(item => item.id === id);
-  if (!Number.isInteger(id) || !reserva) {
+  if (!Number.isInteger(id) || !reserva ||
+      (req.usuario.rol !== 'administrador' && reserva.usuarioCorreo !== req.usuario.correo)) {
     return res.status(404).json({ mensaje: 'Reserva no encontrada.' });
   }
   res.status(200).json(reserva);
@@ -170,7 +280,7 @@ app.get('/tours/:id', (req, res) => {
   res.status(200).json(tour);
 });
 
-app.post('/tours', requiereSesion, async (req, res) => {
+app.post('/tours', requiereSesion, requiereRol('administrador'), async (req, res) => {
   const { nombre, canton, tipo, precio, cupos, descripcion, imagen } = req.body;
   if (!nombre || !canton || !tipo || !descripcion) {
     return res.status(400).json({
@@ -188,20 +298,11 @@ app.post('/tours', requiereSesion, async (req, res) => {
     });
   }
 
-  let imagenUrl = '';
-  if (imagen) {
-    const coincidencia = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(imagen);
-    if (!coincidencia) {
-      return res.status(400).json({ mensaje: 'La imagen debe ser JPG, PNG o WEBP.' });
-    }
-    const extension = coincidencia[1] === 'jpeg' ? 'jpg' : coincidencia[1];
-    const contenido = Buffer.from(coincidencia[2], 'base64');
-    if (contenido.length > 5 * 1024 * 1024) {
-      return res.status(400).json({ mensaje: 'La imagen no puede superar 5 MB.' });
-    }
-    const nombreArchivo = 'tour-' + Date.now() + '-' + randomBytes(4).toString('hex') + '.' + extension;
-    await writeFile(join(__dirname, '../images', nombreArchivo), contenido);
-    imagenUrl = '/images/' + nombreArchivo;
+  let imagenUrl;
+  try {
+    imagenUrl = await guardarImagen(imagen);
+  } catch (error) {
+    return res.status(400).json({ mensaje: error.message });
   }
   const nuevoTour = {
     id: siguienteTourId,
@@ -216,6 +317,37 @@ app.post('/tours', requiereSesion, async (req, res) => {
   siguienteTourId++;
   listaTours.push(nuevoTour);
   res.status(201).json(nuevoTour);
+});
+
+app.patch('/tours/:id', requiereSesion, requiereRol('administrador'), async (req, res) => {
+  const tour = listaTours.find(item => item.id === Number(req.params.id));
+  if (!tour) return res.status(404).json({ mensaje: 'Tour no encontrado.' });
+
+  const nombre = String(req.body.nombre ?? tour.nombre).trim();
+  const canton = String(req.body.canton ?? tour.canton).trim();
+  const tipo = String(req.body.tipo ?? tour.tipo).trim();
+  const descripcion = String(req.body.descripcion ?? tour.descripcion).trim();
+  const precio = Number(req.body.precio ?? tour.precio);
+  const cupos = Number(req.body.cupos ?? tour.cupos);
+  if (!nombre || !canton || !tipo || !descripcion) {
+    return res.status(400).json({ mensaje: 'Completa todos los campos del tour.' });
+  }
+  if (!Number.isFinite(precio) || precio <= 0) {
+    return res.status(400).json({ mensaje: 'El precio debe ser mayor a 0.' });
+  }
+  if (!Number.isInteger(cupos) || cupos < 0) {
+    return res.status(400).json({ mensaje: 'Los cupos deben ser un entero igual o mayor que 0.' });
+  }
+  let imagen = tour.imagen || '';
+  if (req.body.imagen !== undefined) {
+    try {
+      imagen = await guardarImagen(req.body.imagen);
+    } catch (error) {
+      return res.status(400).json({ mensaje: error.message });
+    }
+  }
+  Object.assign(tour, { nombre, canton, tipo, descripcion, precio, cupos, imagen });
+  res.status(200).json(tour);
 });
 
 app.post('/reservas', requiereSesion, (req, res) => {
@@ -260,13 +392,15 @@ app.post('/reservas', requiereSesion, (req, res) => {
 
   const reserva = {
     id: siguienteReservaId,
+    usuarioCorreo: req.usuario.correo,
     tourId: tour.id,
     tourNombre: tour.nombre,
     nombre: nombre.trim(),
     correo: correo.trim(),
     fecha,
     personas: numPersonas,
-    total: tour.precio * numPersonas
+    total: tour.precio * numPersonas,
+    pagado: false
   };
   siguienteReservaId++;
   listaReservas.push(reserva);
@@ -276,6 +410,19 @@ app.post('/reservas', requiereSesion, (req, res) => {
     reserva,
     tour
   });
+});
+
+app.patch('/reservas/:id/pago', requiereSesion, requiereRol('administrador'), (req, res) => {
+  const id = Number(req.params.id);
+  const reserva = listaReservas.find(item => item.id === id);
+  if (!Number.isInteger(id) || !reserva) {
+    return res.status(404).json({ mensaje: 'Reserva no encontrada.' });
+  }
+  if (typeof req.body.pagado !== 'boolean') {
+    return res.status(400).json({ mensaje: 'El estado de pago debe ser verdadero o falso.' });
+  }
+  reserva.pagado = req.body.pagado;
+  res.status(200).json(reserva);
 });
 // Iniciar servidor
 app.listen(PORT, () => {
