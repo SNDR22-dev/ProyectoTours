@@ -1,0 +1,17 @@
+{
+  "info": {
+    "name": "API Turismo Imbabura",
+    "description": "Colección de pruebas para el caso de tours y reservas. La API corre en localhost:3000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }, { "key": "tourId", "value": "1" }],
+  "item": [
+    { "name": "GET - Todos los tours", "request": { "method": "GET", "url": "{{baseUrl}}/tours" } },
+    { "name": "GET - Buscar por cantón o nombre", "request": { "method": "GET", "url": "{{baseUrl}}/tours?buscar=Otavalo" } },
+    { "name": "GET - Tour por ID", "request": { "method": "GET", "url": "{{baseUrl}}/tours/{{tourId}}" } },
+    { "name": "GET - ID inexistente (404)", "request": { "method": "GET", "url": "{{baseUrl}}/tours/9999" } },
+    { "name": "POST - Registrar tour", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Tour de prueba\",\n  \"canton\": \"Ibarra\",\n  \"tipo\": \"Naturaleza\",\n  \"precio\": 12.5,\n  \"cupos\": 5,\n  \"descripcion\": \"Tour creado desde Postman para probar el registro.\"\n}" }, "url": "{{baseUrl}}/tours" } },
+    { "name": "POST - Crear reserva", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"tourId\": 1,\n  \"nombre\": \"Turista de prueba\",\n  \"correo\": \"turista@example.com\",\n  \"fecha\": \"2027-01-10\",\n  \"personas\": 2\n}" }, "url": "{{baseUrl}}/reservas" } },
+    { "name": "POST - Reserva con datos inválidos (400)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"tourId\": 1,\n  \"nombre\": \"\",\n  \"correo\": \"correo-no-valido\",\n  \"fecha\": \"2020-01-01\",\n  \"personas\": 0\n}" }, "url": "{{baseUrl}}/reservas" } }
+  ]
+}
