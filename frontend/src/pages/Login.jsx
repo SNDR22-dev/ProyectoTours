@@ -47,8 +47,6 @@ export default function Login() {
         </button>
       </div>
     </form>
-    <p className="login-hint">Cuenta de demostración: <strong>admin@rutasimbabura.com</strong><br />
-      Contraseña: <strong>Imbabura123</strong></p>
     <p className="mt-3 mb-0">¿Aún no tienes cuenta? <Link to="/crear-cuenta" className="link-arrow">Crear una cuenta</Link></p>
     <p><Link to="/tours" className="link-arrow">Volver al catálogo</Link></p>
   </section>;

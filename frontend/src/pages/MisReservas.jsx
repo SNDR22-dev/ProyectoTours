@@ -3,17 +3,20 @@ import { useAuth } from '../auth/AuthContext.jsx';
 
 const API = 'http://localhost:3000';
 
-function ReservaCard({ reserva }) {
+function ReservaCard({ reserva, onCancelar }) {
   return <article className="reservation-card">
     <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <div><span className="eyebrow">Código de reserva</span><h2 className="h4 page-title mb-1">#{reserva.id} · {reserva.tourNombre}</h2></div>
-      <span className="reservation-status">{reserva.pagado ? 'Pagado' : 'Pendiente de pago'}</span>
+      <span className="reservation-status">{reserva.estado === 'cancelada' ? 'Cancelada' : reserva.pagado ? 'Pagado' : 'Pendiente de pago'}</span>
     </div>
     <div className="reservation-details">
       <p><strong>Viajero:</strong> {reserva.nombre}</p><p><strong>Correo:</strong> {reserva.correo}</p>
       <p><strong>Fecha:</strong> {reserva.fecha}</p><p><strong>Personas:</strong> {reserva.personas}</p>
       <p><strong>Total:</strong> ${Number(reserva.total).toFixed(2)}</p>
     </div>
+    {reserva.estado !== 'cancelada' && <button className="btn btn-outline-danger" type="button" onClick={() => onCancelar(reserva)}>
+      Cancelar reserva
+    </button>}
   </article>;
 }
 
@@ -43,6 +46,24 @@ export default function MisReservas() {
 
   useEffect(() => { cargarReservas(); }, [cargarReservas]);
 
+  async function cancelar(reserva) {
+    if (!window.confirm(`¿Cancelar la reserva #${reserva.id}? Se devolverán los cupos al tour.`)) return;
+    try {
+      const response = await fetch(`${API}/reservas/${reserva.id}`, {
+        method: 'DELETE', headers: { Authorization: 'Bearer ' + sesion.token }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.mensaje || 'No se pudo cancelar la reserva.');
+      setReservas(actuales => actuales.map(item => item.id === data.id ? data : item));
+      setResultado(actual => actual?.id === data.id ? data : actual);
+      setMensaje('La reserva se canceló correctamente.');
+      setError(false);
+    } catch (err) {
+      setMensaje(err.message || 'No se pudo cancelar la reserva.');
+      setError(true);
+    }
+  }
+
   async function consultar(e) {
     e.preventDefault(); setMensaje(''); setResultado(null); setError(false);
     try {
@@ -69,7 +90,7 @@ export default function MisReservas() {
         <button className="btn btn-primary flex-shrink-0" type="submit">Consultar reserva</button>
       </form>
       {mensaje && <p className={`alert alert-${error ? 'warning' : 'success'} mt-3 mb-0`} role="alert">{mensaje}</p>}
-      {resultado && <div className="mt-3"><ReservaCard reserva={resultado} /></div>}
+      {resultado && <div className="mt-3"><ReservaCard reserva={resultado} onCancelar={cancelar} /></div>}
     </div>
     <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
       <h2 className="h3 page-title mb-0">Reservas registradas</h2>
@@ -77,6 +98,6 @@ export default function MisReservas() {
     </div>
     {cargando ? <p aria-live="polite">Cargando reservas...</p> : reservas.length === 0
       ? <div className="empty-state"><span aria-hidden="true">🧭</span><h3 className="h5">Todavía no hay reservas</h3><p>Cuando reserves un tour, aparecerá aquí con su código de consulta.</p></div>
-      : <div className="reservation-list">{reservas.map(reserva => <ReservaCard key={reserva.id} reserva={reserva} />)}</div>}
+      : <div className="reservation-list">{reservas.map(reserva => <ReservaCard key={reserva.id} reserva={reserva} onCancelar={cancelar} />)}</div>}
   </section>;
 }
